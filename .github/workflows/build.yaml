@@ -1,0 +1,71 @@
+name: build
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+    paths:
+      - Dockerfile
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  IMAGE: ghcr.io/evil8io/images/pyroscope-otel-javaagent-extension
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the image with the builder of the publish job
+        run: |
+          docker buildx create --use
+          docker buildx build --load --provenance=false --tag "${IMAGE}:test" .
+      - name: Profile a JVM with the image
+        run: IMAGE="${IMAGE}:test" docker compose --file test/compose.yaml run --rm app
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and push the image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^ARG EXTENSION_VERSION=//p' Dockerfile)
+          if [[ ! "${version}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "the Dockerfile does not contain a release version: '${version}'"
+            exit 1
+          fi
+          docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin <<<"${GH_TOKEN}"
+          docker buildx create --use
+          docker buildx build --push --provenance=false \
+            --platform linux/amd64,linux/arm64 --tag "${IMAGE}:${version}" .
+          {
+            echo '```'
+            docker buildx imagetools inspect "${IMAGE}:${version}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

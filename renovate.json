@@ -1,0 +1,19 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "workarounds:javaLTSVersions",
+    "local>evil8io/.github//renovate/automerge-tooling"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The version and the checksum of the extension jar",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": [
+        "ARG EXTENSION_VERSION=(?<currentValue>\\S+)\\nARG EXTENSION_SHA256=(?<currentDigest>[a-f0-9]{64})"
+      ],
+      "depNameTemplate": "grafana/otel-profiling-java",
+      "datasourceTemplate": "github-release-attachments"
+    }
+  ]
+}

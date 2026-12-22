@@ -1,0 +1,44 @@
+# Does the same steps as the OpenTelemetry Operator in a pod: one init container per image copies
+# its files into a shared volume, and the JVM loads them through JAVA_TOOL_OPTIONS.
+services:
+  agent:
+    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:2.34.0
+    # A pod uses an emptyDir, and each user can write to it.
+    command: ["sh", "-c", "cp /javaagent.jar /otel/javaagent.jar && chmod 0777 /otel"]
+    volumes:
+      - otel:/otel
+
+  extension:
+    image: ${IMAGE:?}
+    command: ["cp", "-r", "/extensions/.", "/otel/extensions"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    depends_on:
+      agent:
+        condition: service_completed_successfully
+    volumes:
+      - otel:/otel
+
+  app:
+    image: eclipse-temurin:25.0.5_8-jdk
+    command: ["sh", "-c", "JAVA_TOOL_OPTIONS= javac -d /tmp /test/App.java && exec java -cp /tmp App"]
+    user: "1000:1000"
+    cap_drop: [ALL]
+    environment:
+      JAVA_TOOL_OPTIONS: -javaagent:/otel/javaagent.jar -Dotel.javaagent.extensions=/otel/extensions
+      OTEL_TRACES_EXPORTER: none
+      OTEL_METRICS_EXPORTER: none
+      OTEL_LOGS_EXPORTER: none
+      PYROSCOPE_APPLICATION_NAME: test
+      PYROSCOPE_SERVER_ADDRESS: http://localhost:4040
+      PYROSCOPE_UPLOAD_INTERVAL: 2s
+    depends_on:
+      extension:
+        condition: service_completed_successfully
+    volumes:
+      - otel:/otel:ro
+      - .:/test:ro
+
+volumes:
+  otel:
