@@ -16,7 +16,7 @@ repository puts the jar in one. With it, you can:
 ghcr.io/evil8io/images/pyroscope-otel-javaagent-extension:<version>
 ```
 
-Add the image to your `Instrumentation`:
+Add the image to the `Instrumentation` in the namespace of your workload:
 
 ```yaml
 apiVersion: opentelemetry.io/v1alpha1
@@ -56,8 +56,22 @@ template:
 
 Without `PYROSCOPE_APPLICATION_NAME`, the profiles get a random name that changes with each restart.
 
-See the [Grafana docs](https://grafana.com/docs/pyroscope/latest/configure-client/trace-span-profiles/java-span-profiles/)
-for all settings.
+The profiler needs a writable `/tmp`. With `readOnlyRootFilesystem: true`, mount an `emptyDir` there. Otherwise the whole
+Java agent fails to start, and you lose the traces too.
+
+See the Grafana docs for the
+[profiler settings](https://grafana.com/docs/pyroscope/latest/configure-client/language-sdks/java/) and the
+[span settings](https://grafana.com/docs/pyroscope/latest/configure-client/trace-span-profiles/java-span-profiles/).
+
+### From a span to its profile
+
+- Send the traces to Tempo and set up
+  [Trace to profiles](https://grafana.com/docs/grafana/latest/datasources/tempo/configure-tempo-data-source/configure-trace-to-profiles/)
+  in Grafana.
+- Set `PYROSCOPE_APPLICATION_NAME` to the `service.name` of the spans.
+- Add the other tags of that setup to the profiles with `PYROSCOPE_LABELS`, for example `service_namespace=shop`.
+
+By default, only the first span in each service has a profile.
 
 ## Versions
 
