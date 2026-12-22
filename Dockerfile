@@ -7,8 +7,11 @@ LABEL org.opencontainers.image.vendor="Evil8 B.V."
 LABEL org.opencontainers.image.source="https://github.com/evil8io/otel-profiling-java-image"
 LABEL org.opencontainers.image.version="${EXTENSION_VERSION}"
 
+# ADD also applies --chmod to a directory that it creates, so create the directory first.
+WORKDIR /extensions
+
 ADD --chmod=0644 --checksum=sha256:${EXTENSION_SHA256} \
   https://github.com/grafana/otel-profiling-java/releases/download/${EXTENSION_VERSION}/pyroscope-otel-javaagent-extension.jar \
-  /extensions/
+  ./
 
 COPY LICENSE /licenses/LICENSE
