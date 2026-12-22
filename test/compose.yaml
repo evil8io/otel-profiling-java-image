@@ -21,7 +21,7 @@ services:
       - otel:/otel
 
   app:
-    image: eclipse-temurin:25.0.5_8-jdk
+    image: eclipse-temurin:25.0.5.1_2-jdk
     command: ["sh", "-c", "JAVA_TOOL_OPTIONS= javac -d /tmp /test/App.java && exec java -cp /tmp App"]
     user: "1000:1000"
     cap_drop: [ALL]
